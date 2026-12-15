@@ -1,0 +1,8 @@
+.DS_Store
+node_modules/
+# Personal output and music never belong in this repository
+*.mp3
+*.m4a
+*.wav
+*.mp4
+wrapped-20*

@@ -1,0 +1,19 @@
+{
+  "song": {
+    "title": "Upbeat - Upbeat Music",
+    "artist": "lNPLUSMUSIC",
+    "page": "https://pixabay.com/music/upbeat-upbeat-upbeat-music-649038/",
+    "file": "649038",
+    "seconds": 138.71,
+    "bpm": 98,
+    "firstBeat": 0.322,
+    "cuts": [[0, 1], [2, 12], [30, 44], [12, 28], [35, 36], [48, 56]],
+    "gainDb": -4.4
+  },
+  "scenes": [
+    ["cover", 1], ["intro", 2], ["prompts", 4], ["months", 4], ["latest", 2], ["quiz", 4], ["hours", 4], ["model-tease", 1],
+    ["models", 3], ["tools", 4], ["clock", 4], ["bigdays", 3], ["receipts", 4], ["title-tease", 2], ["title", 4], ["summary", 4]
+  ],
+  "quizAnswerBar": 3,
+  "tailSeconds": 1.1
+}

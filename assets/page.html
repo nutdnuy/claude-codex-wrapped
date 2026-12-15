@@ -1,0 +1,602 @@
+<!doctype html>
+<!-- Adapted from Claude Wrapped by Nate Herk (MIT): https://github.com/nateherkai/claude-wrapped -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claude + Codex Wrapped</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --cream:#F4FAFA; --ink:#06181C; --orange:#D9A514; --lime:#D9A514; --violet:#6C4BFF; --pink:#FF7AB8;
+  --sky:#55C6F5; --sun:#FFC53D; --forest:#0F3B2D; --mint:#A3F0C4; --night:#1A1240; --blue:#37BDF8;
+  --display:"Bricolage Grotesque", "Arial Black", system-ui, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#06181C;color:var(--ink);font-family:var(--display);overflow:hidden;-webkit-tap-highlight-color:transparent}
+body{display:grid;place-items:center;transition:background .8s ease}
+#backdrop{position:fixed;inset:-10%;filter:blur(80px) saturate(1.2);opacity:.55;transition:background .8s ease;z-index:0}
+.stage{position:relative;z-index:1;height:min(calc(100dvh - 28px),940px);aspect-ratio:9/16;max-width:100vw;container-type:size;border-radius:22px;overflow:clip;box-shadow:0 30px 120px rgba(0,0,0,.55);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+@media (max-width:640px),(max-height:520px){.stage{height:100dvh;width:100vw;aspect-ratio:auto;border-radius:0}}
+.grain{position:absolute;inset:0;pointer-events:none;z-index:40;opacity:.16;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* chrome */
+.bars{position:absolute;top:2.6cqw;left:3cqw;right:3cqw;display:flex;gap:1cqw;z-index:50}
+.bar{flex:1;height:.8cqw;min-height:3px;border-radius:9px;background:rgba(127,127,127,.35);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:currentColor;border-radius:9px}
+.chrome{position:absolute;top:5.2cqw;left:4cqw;right:4cqw;display:flex;justify-content:space-between;align-items:center;z-index:50;font:700 2.7cqw/1 var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.chrome .btns{display:flex;gap:2cqw}
+.chrome button{all:unset;cursor:pointer;width:8cqw;height:8cqw;border-radius:50%;display:grid;place-items:center;background:rgba(127,127,127,.18)}
+.chrome button svg{width:4.2cqw;height:4.2cqw;fill:currentColor}
+.tapzone{position:absolute;top:14cqw;bottom:0;z-index:30}
+.tapzone.prev{left:0;width:30%}.tapzone.next{right:0;width:70%}
+.nav{position:fixed;top:50%;transform:translateY(-50%);z-index:5;width:54px;height:54px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:26px;cursor:pointer}
+.nav:hover{background:rgba(255,255,255,.2)}
+@media (max-width:900px){.nav{display:none}}
+/* slides */
+.slide{position:absolute;inset:0;padding:17cqw 8cqw 9cqw;display:flex;flex-direction:column;overflow:clip;opacity:0;pointer-events:none;transition:opacity .45s ease}
+.slide.active{opacity:1;pointer-events:auto}
+.slide .shapes{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.slide .content{position:relative;z-index:2;display:flex;flex-direction:column;height:100%}
+.a{opacity:0}
+.active .a{animation:rise .9s cubic-bezier(.2,.9,.2,1) both;animation-delay:var(--d,0s)}
+.active .pop{animation:pop .7s cubic-bezier(.3,1.6,.4,1) both;animation-delay:var(--d,0s)}
+.active .slideL{animation:slideL .9s cubic-bezier(.2,.9,.2,1) both;animation-delay:var(--d,0s)}
+.active .fade{animation:fadein 1.2s ease both;animation-delay:var(--d,0s)}
+@keyframes rise{from{opacity:0;transform:translateY(7cqw)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.4) rotate(-6deg)}to{opacity:1;transform:none}}
+@keyframes slideL{from{opacity:0;transform:translateX(-30cqw)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes drift{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(var(--dx,3cqw),var(--dy,-4cqw)) rotate(var(--rot,20deg))}100%{transform:translate(0,0) rotate(0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes blink{50%{opacity:0}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+.shape{position:absolute;animation:drift var(--t,14s) ease-in-out infinite}
+.kicker{font:700 3.1cqw/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.h1{font-weight:800;font-size:12cqw;line-height:.92;letter-spacing:-.035em;font-variation-settings:"wdth" 82}
+.h2{font-weight:800;font-size:8.6cqw;line-height:.98;letter-spacing:-.03em;font-variation-settings:"wdth" 85}
+.h3{font-weight:700;font-size:6cqw;line-height:1.05;letter-spacing:-.02em}
+.big{font-weight:800;font-size:25cqw;line-height:.85;letter-spacing:-.05em;font-variation-settings:"wdth" 75;font-variant-numeric:tabular-nums}
+.body{font-weight:500;font-size:4.5cqw;line-height:1.28}
+.small{font:500 2.7cqw/1.35 var(--mono);opacity:.75}
+.spacer{flex:1}
+.mt1{margin-top:2cqw}.mt2{margin-top:4cqw}.mt3{margin-top:7cqw}
+.hl{background:currentColor;padding:0 1.4cqw;border-radius:1.4cqw}
+.hl span{filter:invert(1)}
+/* lists */
+.rank{display:flex;flex-direction:column;gap:2.6cqw}
+.row{display:flex;align-items:center;gap:3.4cqw}
+.row .n{font-weight:800;font-size:7cqw;width:8cqw;font-variant-numeric:tabular-nums}
+.row .t{flex:1;min-width:0}
+.row .t b{display:block;font-weight:800;font-size:5.6cqw;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
+.row .t small{font:500 2.9cqw/1.3 var(--mono);opacity:.75}
+.hero1{display:flex;align-items:center;gap:4cqw;padding:4cqw;border-radius:5cqw;margin-bottom:3cqw}
+.hero1 .disc{width:24cqw;height:24cqw;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;font-size:12cqw}
+.barrow{display:grid;grid-template-columns:30cqw 1fr 12cqw;align-items:center;gap:2.6cqw}.barrow .val{font:700 3.2cqw/1 var(--mono);text-align:right}
+.barrow .lab{font-weight:700;font-size:4.2cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barrow .track{height:7cqw;border-radius:2cqw;position:relative}
+.barrow .fill{display:block;height:100%;border-radius:2cqw;width:0;transition:width 1.3s cubic-bezier(.2,.9,.2,1)}
+/* terminal */
+.term{border-radius:4cqw;overflow:hidden;background:#0b0a09;color:#EDE8DC;box-shadow:0 3cqw 0 rgba(0,0,0,.25)}
+.term .top{display:flex;gap:1.6cqw;padding:3cqw;background:#24201c}
+.term .top i{width:2.6cqw;height:2.6cqw;border-radius:50%;background:#ff5f57}.term .top i:nth-child(2){background:#febc2e}.term .top i:nth-child(3){background:#28c840}
+.term pre{font:500 4.4cqw/1.45 var(--mono);padding:5cqw;white-space:pre-wrap;word-break:break-word;min-height:30cqw}
+.term .cur{display:inline-block;width:2.4cqw;height:5cqw;background:var(--orange);vertical-align:-.8cqw;animation:blink 1s steps(1) infinite}
+/* heatmap */
+.months{display:grid;grid-template-columns:repeat(4,1fr);gap:3cqw 3.4cqw}.mon .mn{font:700 2.4cqw/1 var(--mono);text-transform:uppercase;margin-bottom:1.2cqw}.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:.4cqw}.cal i{aspect-ratio:1;border-radius:.6cqw;opacity:0}.active .cal i{animation:pop .45s cubic-bezier(.3,1.6,.4,1) both;animation-delay:var(--d)}
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:.45cqw;width:100%;aspect-ratio:53/7.6}
+.heat i{border-radius:.5cqw;opacity:0;transform:scale(.2)}
+.active .heat i{animation:pop .5s cubic-bezier(.3,1.6,.4,1) both;animation-delay:var(--d)}
+/* quiz */
+.opts{display:flex;flex-direction:column;gap:3cqw}
+.opt{all:unset;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:4.6cqw 5cqw;border-radius:99cqw;font-weight:800;font-size:6.6cqw;border:.6cqw solid currentColor;transition:transform .2s, background .3s, color .3s;position:relative;z-index:35}
+.opt:hover{transform:scale(1.02)}
+.opt.right{background:var(--lime);color:var(--ink);border-color:var(--lime)}
+.opt.wrong{opacity:.4;animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-2cqw)}75%{transform:translateX(2cqw)}}
+/* tiles */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:3cqw}
+.tile{border-radius:4.5cqw;padding:4cqw;display:flex;flex-direction:column;gap:1cqw;min-height:30cqw}
+.tile b{font-weight:800;font-size:10cqw;line-height:.9;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.tile span{font-weight:600;font-size:3.4cqw;line-height:1.2}
+.tile em{font:500 2.5cqw/1.3 var(--mono);font-style:normal;opacity:.7;margin-top:auto}
+/* personality */
+.code{display:flex;gap:2.4cqw}
+.code div{flex:1;border-radius:3.6cqw;padding:3cqw 2cqw;text-align:center;background:rgba(255,255,255,.18);backdrop-filter:blur(6px)}
+.code b{display:block;font-weight:800;font-size:11cqw;line-height:1}
+.code small{display:block;font:700 2.3cqw/1.2 var(--mono);text-transform:uppercase;letter-spacing:.04em;margin-top:1cqw}
+.aura{position:absolute;inset:-20%;filter:blur(14cqw);opacity:.95}
+.aura i{position:absolute;border-radius:50%;animation:drift 9s ease-in-out infinite}
+/* summary */
+.cardimg{width:100%;flex:1;min-height:0;object-fit:contain;border-radius:3cqw}
+.swatches{display:flex;gap:3cqw;justify-content:center;margin:3cqw 0}
+.swatches button{all:unset;cursor:pointer;width:8cqw;height:8cqw;border-radius:50%;border:.7cqw solid rgba(255,255,255,.5);position:relative;z-index:35}
+.swatches button.on{border-color:#fff;transform:scale(1.15)}
+.actions{display:flex;gap:2.4cqw;position:relative;z-index:35}
+.actions button{all:unset;cursor:pointer;flex:1;text-align:center;padding:3.2cqw 2cqw;border-radius:99cqw;font-weight:800;font-size:3.7cqw;white-space:nowrap;background:#fff;color:var(--ink)}
+.actions button.ghost{background:transparent;color:#fff;border:.5cqw solid rgba(255,255,255,.6)}
+.presented{display:flex;align-items:center;justify-content:center;gap:2.4cqw;margin-top:3.6cqw;font:700 2.6cqw/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;opacity:.9}
+.presented img{height:6.2cqw;width:auto}
+.unofficial{text-align:center;margin-top:1.6cqw;font:500 2.1cqw/1.3 var(--mono);opacity:.45}
+.start{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:3cqw;padding:4.4cqw 8cqw;border-radius:99cqw;background:var(--ink);color:var(--cream);font-weight:800;font-size:5.4cqw;position:relative;z-index:35}
+.start svg{width:5cqw;height:5cqw;fill:currentColor}
+.traits{display:grid;gap:2.2cqw}.trait{display:grid;grid-template-columns:24cqw 1fr 9cqw;align-items:center;gap:2.4cqw;font:700 2.8cqw/1 var(--mono);text-transform:uppercase}.trait span:last-child{text-align:right}.tm{position:relative;height:2.4cqw;border-radius:2cqw;background:rgba(255,255,255,.28);overflow:hidden}.tm i{position:absolute;left:0;top:0;bottom:0;border-radius:2cqw;background:#fff}
+.ring{position:absolute;width:150cqw;height:150cqw;right:-80cqw;bottom:-72cqw;animation:spin 40s linear infinite}
+.ring text{font:800 7.4px var(--display);letter-spacing:1.4px;text-transform:uppercase}
+.books{display:grid;grid-template-columns:repeat(18,1fr);align-items:end;gap:2cqw .8cqw;border-bottom:1cqw solid #161412}
+.books i{width:100%;border-radius:.8cqw .8cqw .3cqw .3cqw;opacity:0;transform:translateY(-60cqw)}
+.active .books i{animation:drop .7s cubic-bezier(.3,1.3,.5,1) both;animation-delay:var(--d)}
+@keyframes drop{to{opacity:1;transform:none}}
+.dots{display:grid;grid-template-columns:repeat(40,1fr);gap:.55cqw}
+.dots i{aspect-ratio:1;border-radius:50%;background:currentColor;opacity:.22}
+.dots i.me{opacity:1;background:var(--lime);animation:pulse 1.4s ease-in-out infinite;box-shadow:0 0 0 .6cqw var(--lime)}
+.foot{font:500 2.4cqw/1.35 var(--mono);opacity:.65;margin-top:3cqw}
+.paused-ind{position:absolute;inset:0;display:none;place-items:center;z-index:45;pointer-events:none}
+.paused .paused-ind{display:grid}
+.paused-ind span{background:rgba(0,0,0,.55);color:#fff;font:700 3cqw/1 var(--mono);padding:3cqw 5cqw;border-radius:99cqw;letter-spacing:.1em}
+.key{display:flex;gap:5cqw;margin-top:3cqw;font-weight:700;font-size:4.2cqw}.key span{display:flex;align-items:center;gap:1.6cqw}.key i{width:4cqw;height:4cqw;border-radius:50%}
+.note{font-weight:500;font-size:3.2cqw;line-height:1.35}
+.split{display:flex;gap:1.6cqw;height:40cqw}.split>div{border-radius:4.5cqw;padding:4cqw;display:flex;flex-direction:column;justify-content:flex-end;min-width:33cqw}.split b{font-weight:800;font-size:10cqw;line-height:.95;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.split span{font-weight:700;font-size:4.2cqw}
+.months2{display:grid;gap:2.3cqw}.months2>div{display:grid;grid-template-columns:15cqw 1fr 14cqw;align-items:center;font-weight:700;font-size:4.4cqw}.months2 b{text-align:right;font-variant-numeric:tabular-nums}
+.months2 span{white-space:nowrap}.mtrack{display:flex;height:6.4cqw;gap:.5cqw}.mtrack i{height:100%;width:0;border-radius:1.2cqw;transition:width 1.3s cubic-bezier(.2,.9,.2,1)}
+.halves{position:absolute;inset:0;display:grid;grid-template-rows:1fr 1fr}.halves>div{padding:17cqw 8cqw 0;display:flex;flex-direction:column}.halves>div:last-child{justify-content:flex-end;padding:0 8cqw 10cqw}.halves .h3{font-size:8cqw}.halves .big{margin:3cqw 0}
+.band{background:#06181C;color:#F4FAFA;margin:0 -8cqw;padding:5cqw 8cqw;font-weight:800;font-size:7.6cqw;line-height:1;letter-spacing:-.03em}.band small{display:block;font-weight:500;font-size:4cqw;letter-spacing:0;margin-top:2cqw}
+.mcards{flex:1;display:grid;grid-template-rows:1fr 1fr;gap:3cqw;min-height:0}.mcard{border-radius:6cqw;padding:5.5cqw;color:#06181C;display:flex;flex-direction:column;min-height:0}
+.mnext{margin-top:auto;display:grid;grid-template-columns:1fr auto;gap:1cqw 3cqw;font-weight:700;font-size:4.6cqw}
+.duo{display:grid;grid-template-columns:1fr 1fr}.duo b{display:block;font-weight:800;font-size:19cqw;line-height:.9;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.duo span{font-weight:700;font-size:4.6cqw}
+.pairs{display:grid;gap:3.4cqw}.pairs>div{display:grid;grid-template-columns:27cqw 1fr;align-items:center;font-weight:700;font-size:4.2cqw}.pairs p{display:flex;align-items:center;gap:2cqw;font-size:3.8cqw;line-height:1.25}.pairs i{height:4cqw;border-radius:1.2cqw;width:0;transition:width 1.3s cubic-bezier(.2,.9,.2,1)}.pairs b{font-variant-numeric:tabular-nums}
+.tile em{font:700 3.6cqw/1.2 var(--display);opacity:1;margin:0 0 auto}.tile span{font-size:4cqw}
+.unofficial{font:500 2.6cqw/1.3 var(--display);opacity:.75;margin-top:3cqw}
+.opt.right{background:#85CED0;border-color:#85CED0}.grain{opacity:.05}
+.active .shape svg{animation:beat var(--beat) cubic-bezier(.1,.7,.3,1) infinite;transform-origin:50% 50%}.slide:has(.opt) .shape svg{animation:none}
+@keyframes beat{from{transform:scale(1.09)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.active .shape svg{animation:none}}
+.film .start{visibility:hidden}.film .chrome .btns,.film .webonly{display:none}
+</style>
+</head>
+<body>
+<div id="backdrop"></div>
+<button class="nav" id="navPrev" style="left:calc(50% - min(calc(100dvh - 28px),940px)*9/32 - 84px)" aria-label="Previous">&#8249;</button>
+<button class="nav" id="navNext" style="right:calc(50% - min(calc(100dvh - 28px),940px)*9/32 - 84px)" aria-label="Next">&#8250;</button>
+<main class="stage" id="stage">
+  <div class="bars" id="bars"></div>
+  <div class="chrome" id="chrome">
+    <span></span>
+    <span class="btns">
+      <button id="btnPause" aria-label="Pause"><svg viewBox="0 0 24 24" id="icoPause"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+      <button id="btnSound" aria-label="Sound"><svg viewBox="0 0 24 24" id="icoSound"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
+    </span>
+  </div>
+  <div id="slides"></div>
+
+
+  <div class="paused-ind"><span>PAUSED</span></div>
+  <div class="grain"></div>
+</main>
+
+<script id="wrapped-data" type="application/json">/*__WRAPPED_DATA__*/null</script>
+<script>
+"use strict";
+if (new URLSearchParams(location.search).has("film")) document.documentElement.classList.add("film");
+/* ============================== data ============================== */
+const raw = document.getElementById('wrapped-data').textContent.trim();
+let D; try { D = JSON.parse(raw); } catch { D = null; }
+const PLAN = /*__PLAN__*/null;
+document.documentElement.style.setProperty('--beat', 60 / PLAN.song.bpm + 's');
+const params = new URLSearchParams(location.search);
+const MUTED_START = params.has('mute');
+
+/* ============================== helpers ============================== */
+const $ = s => document.querySelector(s);
+const fmt = n => Math.round(n || 0).toLocaleString('en-US');
+const short = n => { n = n || 0; const a = Math.abs(n);
+  if (a >= 1e12) return (n/1e12).toFixed(1).replace(/\.0$/,'')+'T';
+  if (a >= 1e9) return (n/1e9).toFixed(1).replace(/\.0$/,'')+'B';
+  if (a >= 1e6) return (n/1e6).toFixed(1).replace(/\.0$/,'')+'M';
+  if (a >= 1e4) return (n/1e3).toFixed(0)+'K';
+  return fmt(n); };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const dt = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y, m-1, d); };
+const dateLong = k => { const d = dt(k); return `${MONTHS[d.getMonth()]} ${d.getDate()}`; };
+const pct = x => { const p = x*100; return p >= 10 ? Math.round(p)+'%' : p >= 1 ? p.toFixed(1).replace(/\.0$/,'')+'%' : '<1%'; };
+const bigSize = (str, max = 46) => Math.min(max, 150 / Math.max(1, String(str).length));
+const plural = (n, w, ws) => `${fmt(n)} ${n === 1 ? w : (ws || w + 's')}`;
+const YEAR = D.year;
+
+/* ============================== palette ============================== */
+const P = {
+  paper:  {bg:'#F4FAFA', fg:'#06181C', ac:'#85CED0'},
+  abyss:  {bg:'#06181C', fg:'#F4FAFA', ac:'#09496D'},
+  ocean:  {bg:'#09496D', fg:'#F4FAFA', ac:'#0BA6AD'},
+  cobalt: {bg:'#2C46B8', fg:'#F4FAFA', ac:'#85CED0'},
+  aqua:   {bg:'#85CED0', fg:'#06181C', ac:'#F4FAFA'},
+  lagoon: {bg:'#0BA6AD', fg:'#06181C', ac:'#85CED0'},
+};
+
+/* decorative shapes: cut-paper feel, never logos */
+function shapes(list) {
+  return `<div class="shapes">${list.map(s => {
+    const st = `left:${s.x}cqw;top:${s.y}cqh;width:${s.w}cqw;height:${s.w}cqw;--t:${s.t||14}s;--dx:${s.dx||3}cqw;--dy:${s.dy||-4}cqw;--rot:${s.r||18}deg;opacity:${s.o??1}`;
+    let svg = '';
+    if (s.k === 'circle') svg = `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="${s.c}"/></svg>`;
+    if (s.k === 'ring') svg = `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="${s.c}" stroke-width="12"/></svg>`;
+    if (s.k === 'half') svg = `<svg viewBox="0 0 100 100"><path d="M0 50a50 50 0 0 1 100 0z" fill="${s.c}"/></svg>`;
+    if (s.k === 'star') { let d=''; for(let i=0;i<16;i++){const r=i%2?22:50,a=i*Math.PI/8; d+=(i?'L':'M')+(50+r*Math.cos(a)).toFixed(1)+' '+(50+r*Math.sin(a)).toFixed(1);} svg = `<svg viewBox="0 0 100 100"><path d="${d}z" fill="${s.c}"/></svg>`; }
+    if (s.k === 'flower') { let d=''; for(let i=0;i<=72;i++){const a=i/72*Math.PI*2,r=40+10*Math.sin(a*6); d+=(i?'L':'M')+(50+r*Math.cos(a)).toFixed(1)+' '+(50+r*Math.sin(a)).toFixed(1);} svg = `<svg viewBox="0 0 100 100"><path d="${d}z" fill="${s.c}"/></svg>`; }
+    if (s.k === 'squiggle') svg = `<svg viewBox="0 0 200 60"><path d="M5 30q20-30 40 0t40 0 40 0 40 0 30 0" fill="none" stroke="${s.c}" stroke-width="14" stroke-linecap="round"/></svg>`;
+    if (s.k === 'stripes') svg = `<svg viewBox="0 0 100 100">${[0,1,2,3,4].map(i=>`<rect x="0" y="${i*20}" width="100" height="10" rx="5" fill="${s.c}"/>`).join('')}</svg>`;
+    if (s.k === 'pill') svg = `<svg viewBox="0 0 100 40"><rect width="100" height="40" rx="20" fill="${s.c}"/></svg>`;
+    if (s.k === 'grid') svg = `<svg viewBox="0 0 100 100">${Array.from({length:25},(_,i)=>`<circle cx="${10+(i%5)*20}" cy="${10+Math.floor(i/5)*20}" r="4" fill="${s.c}"/>`).join('')}</svg>`;
+    return `<div class="shape" style="${st}">${svg}</div>`;
+  }).join('')}</div>`;
+}
+
+/* ============================== music ============================== */
+// The soundtrack, already cut to these scenes (see plan.json). Each scene starts on its own bar,
+// so tapping ahead lands on the beat. The quiz loops its quiet bars until there is an answer.
+const Music = (() => {
+  const TRACK = '__TRACK__', BAR = 240 / PLAN.song.bpm; let el = null, muted = MUTED_START, now = null, ac = null;
+  const seek = b => { el.currentTime = b * BAR; };
+  function ding() { ac ||= new (window.AudioContext || window.webkitAudioContext)(); const t = ac.currentTime;
+    [72, 76, 79, 84].forEach((n, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 440 * Math.pow(2, (n - 69) / 12);
+      g.gain.setValueAtTime(.0001, t + i * .08); g.gain.exponentialRampToValueAtTime(.12, t + i * .08 + .005); g.gain.exponentialRampToValueAtTime(.0001, t + i * .08 + .9); o.connect(g); g.connect(ac.destination); o.start(t + i * .08); o.stop(t + i * .08 + 1); }); }
+  return {
+    get on() { return !!el && !muted; }, get muted() { return muted; },
+    start() { if (!TRACK) return; if (!el) { el = new Audio(TRACK); el.ontimeupdate = () => { if (now && now.quiz && el.currentTime > (now.from + now.bars) * BAR - .25) seek(now.from); }; }
+      el.muted = muted; if (now) seek(now.from); el.play().catch(() => {}); },
+    cue(s) { now = s; if (!el) return; if (Math.abs(el.currentTime - s.from * BAR) > .12) seek(s.from); if (el.paused || el.ended) el.play().catch(() => {}); },
+    toggle() { muted = !muted; if (el) el.muted = muted; else if (!muted) this.start(); return muted; },
+    suspend() { el && el.pause(); }, resume() { el && !el.ended && el.play().catch(() => {}); },
+    sparkle() { if (el && !muted) ding(); }, tap() {},
+  };
+})();
+
+/* ============================== slides ============================== */
+const S = [];
+// Every scene is a whole number of bars. Cuts are rounded to 30 fps frames, so they stay on the downbeat.
+const BAR = 240 / PLAN.song.bpm, FR = b => Math.round(b * BAR * 30), LEN = Object.fromEntries(PLAN.scenes);
+let cum = 0;
+const add = (o) => { o.bars = LEN[o.id]; o.from = cum; cum += o.bars;
+  o.dur = ['cover', 'quiz', 'summary'].includes(o.id) ? 0 : (FR(cum) - FR(o.from)) / 30 * 1000 - 5; S.push(Object.assign({ energy: 2 }, o)); };
+const C = D.claude, X = D.codex, SUM = D.sum;
+const CC = '#D9A514', XC = '#0BA6AD', INK = '#06181C', PAPER = '#F4FAFA';
+const key = (d = 0) => `<div class="key a" style="--d:${d}s"><span><i style="background:${CC}"></i>Claude</span><span><i style="background:${XC}"></i>Codex</span></div>`;
+const apps = [{ name: 'Claude', col: CC, d: C }, { name: 'Codex', col: XC, d: X }];
+const lead = X.prompts >= C.prompts ? apps[1] : apps[0], share = lead.d.prompts / SUM.prompts;
+const hh = h => `${h}:00`, peakOf = a => a.indexOf(Math.max(...a));
+const decWord = k => dateLong(k).replace(/^(\w{3})\w*/, '$1');
+
+// 0. Cover
+add({ id: 'cover', theme: 'paper', energy: 0, html: () => `
+  ${shapes([{k:'star',x:56,y:60,w:58,c:CC,t:18,r:40},{k:'flower',x:-20,y:66,w:60,c:XC,t:16},{k:'circle',x:70,y:-5,w:42,c:'#2C46B8',t:12}])}
+  <div class="content">
+    <div class="h3 a" style="--d:.1s">${esc(D.name)}, this is</div>
+    <div class="h1 a mt1" style="--d:.2s;font-size:18.5cqw">Your ${YEAR}<br>Claude<br>+ Codex<br>Wrapped</div>
+    <div class="body a mt2" style="--d:.45s">${decWord(D.firstDay)} to ${decWord(D.lastDay)}, both apps in one story.</div>
+    <div class="spacer"></div>
+    <div class="a" style="--d:.7s"><button class="start" id="startBtn"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>Let's go</button></div>
+  </div>` });
+
+// 1. Intro
+add({ id: 'intro', theme: 'ocean', energy: 1, html: () => `
+  ${shapes([{k:'circle',x:54,y:-8,w:74,c:'#0BA6AD',t:16,o:.55},{k:'star',x:-12,y:72,w:48,c:CC,t:20,r:60}])}
+  <div class="content" style="justify-content:center">
+    <div class="h1 a" style="--d:.15s">You kept two AIs busy.</div>
+    <div class="h3 a mt3" style="--d:1.2s">Claude on one side.<br>ChatGPT's Codex on the other.</div>
+  </div>` });
+
+// 2. Prompts
+add({ id: 'prompts', theme: 'aqua', energy: 3, cue: 'impact', html: () => `
+  <div class="content">
+    <div class="h2 a" style="--d:.1s">You sent</div>
+    <div class="big a" style="--d:.2s;font-size:27cqw;margin-top:2cqw" data-count="${SUM.prompts}">0</div>
+    <div class="h2 a mt1" style="--d:.4s">prompts across ${fmt(SUM.sessions)} chats.</div>
+    <div class="spacer"></div>
+    <div class="split a" style="--d:1.1s">
+      <div style="flex:${X.prompts};background:${INK};color:${PAPER}"><b data-count="${X.prompts}">0</b><span>to Codex</span></div>
+      <div style="flex:${C.prompts};background:${CC};color:${INK}"><b data-count="${C.prompts}">0</b><span>to Claude</span></div>
+    </div>
+    <div class="h3 a mt3" style="--d:2s">${share < .55 ? 'Almost an even split.' : `${pct(share)} of saved prompts went to ${lead.name}.`}</div>
+  </div>` });
+
+// 3. Months, or days when there are fewer than three months
+{
+  const daily = D.months.length < 3, rows = daily ? D.days : D.months, label = k => daily ? `${+k.slice(8)} ${MONTHS[+k.slice(5, 7) - 1].slice(0, 3)}` : MONTHS[+k.slice(5) - 1].slice(0, 3);
+  const mx = Math.max(...rows.map(m => m.claude + m.codex));
+  const top = rows.find(m => m.claude + m.codex === mx);
+  add({ id: 'months', theme: 'paper', energy: 2, html: () => `
+  <div class="content">
+    <div class="h1 a" style="--d:.1s">${daily ? `Your latest ${rows.length} active days.` : `${MONTHS[+top.m.slice(5) - 1]} was the peak.`}</div>
+    ${key(.4)}
+    <div class="months2 mt2">${rows.map((m, i) => { const t = m.claude + m.codex; return `<div class="a" style="--d:${(.5 + i*.1).toFixed(2)}s"><span>${label(m.m)}</span><div class="mtrack"><i data-w="${100 * m.claude / mx}" style="background:${CC}"></i><i data-w="${100 * m.codex / mx}" style="background:${XC}"></i></div><b>${fmt(t)}</b></div>`; }).join('')}</div>
+    <div class="spacer"></div>
+    <div class="note a" style="--d:2s">Prompts per ${daily ? `day` : `month, up to ${decWord(D.lastDay)}`}. Counts come from history still saved on this computer, so cleaned-up sessions are missing.${D.estimated && !daily ? ` ${fmt(D.estimated)} of Claude's monthly prompts are estimates.` : ''}</div>
+  </div>` });
+}
+
+// 4. The latest month
+{
+  const dec = D.months.at(-1), mn = MONTHS[+dec.m.slice(5) - 1], lo = Math.min(dec.claude, dec.codex), hi = Math.max(dec.claude, dec.codex);
+  const line = lo / hi >= .85 ? `${mn} is nearly a tie.` : `${dec.claude > dec.codex ? 'Claude' : 'Codex'} leads ${mn}.`, sz = Math.min(37, 111 / fmt(hi).length);
+  add({ id: 'latest', theme: 'abyss', energy: 3, html: () => `
+  <div class="halves">
+    <div style="background:${CC};color:${INK}"><div class="h3 a" style="--d:0s">Claude</div><div class="big a" style="--d:0s;font-size:${sz}cqw" data-count="${dec.claude}">0</div></div>
+    <div style="background:${XC};color:${INK}"><div class="big a" style="--d:.6s;font-size:${sz}cqw" data-count="${dec.codex}">0</div><div class="h3 a" style="--d:.6s">Codex</div></div>
+  </div>
+  <div class="content" style="justify-content:center"><div class="band a" style="--d:1.84s">${line}<small>Prompts, 1 to ${+D.lastDay.slice(8)} ${mn}</small></div></div>` });
+}
+
+// 5. Quiz
+{
+  const useHours = SUM.workHours >= 10, actual = useHours ? SUM.workHours : SUM.prompts;
+  const nice = n => { if (n < 10) return Math.max(1, Math.round(n)); const p = Math.pow(10, Math.floor(Math.log10(n)) - 1); return Math.round(n / p) * p; };
+  const around = [[1, 1.9, 3.1], [.38, 1, 2.6], [.25, .55, 1]][actual % 3];
+  const opts = around.map(k => ({ v: k === 1 ? actual : nice(actual * k), right: k === 1 }));
+  add({ id: 'quiz', theme: 'cobalt', energy: 2, quiz: true, html: () => `
+  ${shapes([{k:'star',x:72,y:31,w:30,c:'#85CED0',t:22,r:90},{k:'ring',x:-22,y:34,w:36,c:'#0BA6AD'}])}
+  <div class="content">
+    <div class="h1 a" style="--d:.1s">How many ${useHours ? 'hours did your AI chats add up to' : 'prompts did you send'}?</div>
+    <div class="spacer"></div>
+    <div class="opts">${opts.map((o, i) => `<button class="opt a" style="--d:${.5 + i*.15}s" data-right="${o.right}"><span>${fmt(o.v)}</span><span class="mark"></span></button>`).join('')}</div>
+    <div class="h3 mt2" id="quizMsg" style="min-height:8cqw"></div>
+  </div>`,
+  enter(el) { el.querySelectorAll('.opt').forEach(b => { b.classList.remove('right', 'wrong'); b.querySelector('.mark').textContent = ''; b.onclick = (e) => {
+    e.stopPropagation(); if (el.dataset.done) return; el.dataset.done = 1; const ok = b.dataset.right === 'true';
+    el.querySelectorAll('.opt').forEach(x => { if (x.dataset.right === 'true') { x.classList.add('right'); x.querySelector('.mark').textContent = '✓'; } else x.classList.add('wrong'); });
+    el.querySelector('#quizMsg').textContent = ok ? 'Nailed it.' : 'Not quite.';
+    ok ? Music.sparkle() : Music.tap(); Player.resumeAfter((LEN.quiz - PLAN.quizAnswerBar) * BAR * 1000 - 8); }; }); delete el.dataset.done; el.querySelector('#quizMsg').textContent = ''; } });
+}
+
+// 6. Hours
+add({ id: 'hours', theme: 'lagoon', energy: 3, cue: 'impact', html: () => `
+  ${shapes([{k:'circle',x:34,y:10,w:96,c:'#85CED0',t:16,o:.5}])}
+  <div class="content">
+    <div class="h2 a" style="--d:.1s">Together they ran for</div>
+    <div class="big a" style="--d:.25s;font-size:32cqw;margin-top:2cqw" data-count="${SUM.workHours}">0</div>
+    <div class="h2 a mt1" style="--d:.45s">chat hours.</div>
+    <div class="tiles mt3">
+      <div class="tile pop" style="--d:1s;background:${INK};color:${PAPER}"><b data-count="${X.workHours}">0</b><span>hours in Codex</span></div>
+      <div class="tile pop" style="--d:1.15s;background:${PAPER};color:${INK}"><b data-count="${C.workHours}">0</b><span>hours in Claude</span></div>
+    </div>
+    <div class="spacer"></div>
+    <div class="body a" style="--d:2s">Side-by-side chats each count. On the clock, that was about ${fmt(X.activeHours)} hours with Codex and ${fmt(C.activeHours)} with Claude.</div>
+    <div class="note a mt1" style="--d:2.3s">Clock hours can overlap between apps, so they are not added up. A pause counts for 10 minutes at most.</div>
+  </div>` });
+
+// 7-8. Models
+add({ id: 'model-tease', theme: 'abyss', energy: 2, cue: 'riser', html: () => `
+  ${shapes([{k:'ring',x:4,y:12,w:56,c:CC,t:8},{k:'ring',x:40,y:20,w:56,c:XC,t:10}])}
+  <div class="content" style="justify-content:flex-end;padding-bottom:32cqw">
+    <div class="h1 a" style="--d:.1s;font-size:15cqw">Two apps,<br>two top models.</div>
+  </div>` });
+{
+  const card = (app, col, m, note, d) => `<div class="mcard pop" style="--d:${d}s;background:${col}"><div class="h3">${app}</div><div class="h1" style="font-size:${Math.min(17, 170 / (m[0]?.name || 'Not recorded').length)}cqw;margin-top:2.4cqw">${esc(m[0]?.name || 'Not recorded')}</div><div class="body mt1">${m[0] ? `${pct(m[0].share)} of ${note}` : ''}</div><div class="mnext">${m.slice(1).map((o, i) => `<span>${i + 2}. ${esc(o.name)}</span><b>${pct(o.share)}</b>`).join('')}</div></div>`;
+  add({ id: 'models', theme: 'paper', energy: 4, cue: 'impact', html: () => `
+  <div class="content">
+    <div class="h2 a" style="--d:.1s">Your top models</div>
+    <div class="mcards mt2">
+      ${card('Claude', CC, C.models, "Claude's messages", .25)}
+      ${card('Codex', XC, X.models, 'Codex chats', .6)}
+    </div>
+  </div>` });
+}
+
+// 9. Tools
+{
+  const best = k => D.tools.reduce((a, t) => t[k] > a[k] ? t : a), bc = best('claude'), bx = best('codex');
+  const top = D.tools.reduce((a, t) => t.claude + t.codex > a.claude + a.codex ? t : a), mx = Math.max(1, ...D.tools.flatMap(t => [t.claude, t.codex]));
+  const unit = { Terminal: 'terminal commands', Connectors: 'connector calls', 'File edits': 'file edits', 'Web search': 'web searches' }[top.name];
+  const noun = { Terminal: 'the terminal', Connectors: 'connectors', 'File edits': 'file edits', 'Web search': 'web search' }[bc.name];
+  const head = bc.name === bx.name ? `Both leaned on ${noun} most.` : 'The tools they reached for.';
+  add({ id: 'tools', theme: 'abyss', energy: 3, html: () => `
+  <div class="content">
+    <div class="h2 a" style="--d:.1s">${head}</div>
+    <div class="big a" style="--d:.4s;font-size:27cqw;margin-top:4cqw" data-count="${top.claude + top.codex}">0</div>
+    <div class="body a mt1" style="--d:.5s">${unit}</div>
+    <div class="spacer"></div>
+    ${key(.9)}
+    <div class="pairs mt2">${D.tools.map((t, i) => `<div class="a" style="--d:${1 + i*.15}s"><span>${t.name}</span><div>${[[t.claude, CC], [t.codex, XC]].map(([v, c]) => `<p><i data-w="${Math.max(1.5, v / mx * 74)}" style="background:${c}"></i><b>${fmt(v)}</b></p>`).join('')}</div></div>`).join('')}</div>
+  </div>` });
+}
+
+// 10. Clock
+{
+  const t = D.hours.map(h => h.claude + h.codex), mx = Math.max(...t), p = D.peak;
+  const seg = (h, a, b, col) => { const g = (h / 24) * Math.PI * 2 - Math.PI / 2; return `<line x1="${50 + a*Math.cos(g)}" y1="${50 + a*Math.sin(g)}" x2="${50 + b*Math.cos(g)}" y2="${50 + b*Math.sin(g)}" stroke="${col}" stroke-width="3.6"/>`; };
+  const top = DAYS[peakOf(D.weekdays)], pc = peakOf(D.hours.map(h => h.claude)), px = peakOf(D.hours.map(h => h.codex));
+  const kind = p >= 21 || p < 4 ? 'Night owl' : p < 10 ? 'Early bird' : p < 13 ? 'Morning builder' : p < 18 ? 'Afternoon regular' : 'Evening shipper';
+  add({ id: 'clock', theme: 'abyss', energy: 2, html: () => `
+  <div class="content">
+    <div class="h1 a" style="--d:.1s">${pc === px ? `Both apps peak at ${hh(p)}.` : `Claude peaks at ${hh(pc)}, Codex at ${hh(px)}.`}</div>
+    ${key(.4)}
+    <svg viewBox="0 0 100 100" class="mt3" style="width:78cqw;align-self:center;overflow:visible">${D.hours.map((h, i) => { const r = 21, a = r + h.codex / mx * 27, b = a + h.claude / mx * 27; return `<g class="pop" style="--d:${(.5 + i*.04).toFixed(2)}s;transform-origin:50px 50px">${seg(i, r, a, XC)}${seg(i, a, b, CC)}</g>`; }).join('')}
+      <text x="50" y="49" text-anchor="middle" fill="${PAPER}" style="font:800 9px var(--display)">${fmt(t[p])}</text>
+      <text x="50" y="56" text-anchor="middle" fill="${PAPER}" style="font:600 4px var(--display)">at ${p}:00, both apps</text>
+      ${[['0',50,-1],['6',102,51.5],['12',50,104],['18',-2,51.5]].map(([n,x,y]) => `<text x="${x}" y="${y}" text-anchor="middle" fill="${PAPER}" opacity=".8" style="font:500 3.6px var(--mono)">${n}</text>`).join('')}
+    </svg>
+    <div class="spacer"></div>
+    <div class="h3 a" style="--d:1.8s">${kind}. Your busiest weekday was ${top}.</div>
+  </div>` });
+}
+
+// 11. Biggest days
+add({ id: 'bigdays', theme: 'paper', energy: 3, html: () => `
+  <div class="content">
+    <div class="h2 a" style="--d:.1s">${X.big.date === C.big.date ? 'One day was the biggest in both.' : 'Each app had its own big day.'}</div>
+    <div class="mcards mt2">
+      ${[['Codex', XC, X], ['Claude', CC, C]].map(([n, col, a], i) => `<div class="mcard pop" style="--d:${.3 + i*.4}s;background:${col}"><div class="h3">${n}</div><div class="h1" style="font-size:15cqw;margin-top:2cqw">${dateLong(a.big.date)}</div><div class="spacer"></div><div class="duo"><div><b data-count="${a.big.prompts}">0</b><span>prompts</span></div><div><b data-count="${a.big.sessions}">0</b><span>chats</span></div></div></div>`).join('')}
+    </div>
+    <div class="h3 a mt3" style="--d:1.8s">${X.big.date === C.big.date ? `${fmt(X.big.prompts + C.big.prompts)} prompts in one day.` : `On ${dateLong(lead.d.big.date)}, ${lead.name === 'Codex' ? 'Claude' : 'Codex'} got ${plural(D.otherOnLeadDay, 'prompt')}.`}</div>
+  </div>` });
+
+// 12. More numbers, by app
+{
+  const pick = (d, app, col) => d.tiles.slice(0, 3).map(([v, l]) => [v, l, app, col]);
+  const a = pick(X, 'Codex', XC), b = pick(C, 'Claude', CC), tiles = [0, 1, 2].flatMap(i => [a[i], b[i]]).filter(Boolean);
+  add({ id: 'receipts', theme: 'ocean', energy: 3, html: () => `
+  <div class="content">
+    <div class="h2 a" style="--d:.1s">What you had them doing</div>
+    <div class="tiles mt3" style="flex:1;grid-auto-rows:1fr">${tiles.map(([v, l, app, col], i) => `<div class="tile pop" style="--d:${.4 + i*.2}s;background:${col};color:${INK};min-height:0"><em>${app}</em><b data-count="${v}" style="font-size:${v > 99999 ? 8.6 : 10.5}cqw">0</b><span>${l}</span></div>`).join('')}</div>
+  </div>` });
+}
+
+// 13-14. Personality
+add({ id: 'title-tease', theme: 'cobalt', energy: 2, cue: 'riser', html: () => `
+  ${shapes([{k:'flower',x:-20,y:70,w:72,c:XC,t:10,o:.8},{k:'star',x:52,y:-8,w:66,c:'#85CED0',t:12,o:.8}])}
+  <div class="content" style="justify-content:center">
+    <div class="h2 a" style="--d:.1s">One more thing.</div>
+    <div class="h1 a mt2" style="--d:1.84s">You earned<br>a title.</div>
+  </div>` });
+{
+  const t = D.title;
+  add({ id: 'title', theme: 'abyss', energy: 4, cue: 'impact', html: () => `
+  ${shapes([{k:'star',x:5,y:46,w:44,c:CC,t:18,r:40},{k:'flower',x:50,y:45,w:44,c:XC,t:16}])}
+  <div class="content">
+    <div class="h1 pop" style="--d:.2s;font-size:${Math.min(20, 180 / Math.max(...t.name.split(" ").map(w => w.length)))}cqw">${t.name.replace(" ", "<br>")}</div>
+    <div class="h3 a mt3" style="--d:.9s">${t.line}</div>
+    <div class="spacer"></div>
+    <div class="big a" style="--d:1.6s;font-size:27cqw" data-count="${t.value}">0</div>
+    <div class="h3 a mt1" style="--d:1.8s">${t.unit}</div>
+  </div>` });
+}
+
+// 15. Share card
+add({ id: 'summary', theme: 'abyss', energy: 1, html: () => `
+  <div class="content">
+    <img class="cardimg pop" style="--d:.2s" id="cardImg" alt="Summary card: ${fmt(SUM.prompts)} prompts across Claude and Codex in ${YEAR}">
+    <div class="webonly">
+      <div class="swatches" id="swatches"></div>
+      <div class="actions"><button id="saveBtn">Save image</button><button class="ghost" id="shareBtn">Share</button><button class="ghost" id="replayBtn">Replay</button></div>
+    </div>
+    <div class="unofficial">Adapted from Nate Herk’s Claude Wrapped. Unofficial.</div>
+  </div>`,
+  enter(el) { Card.mount(el); } });
+
+/* ============================== share card (canvas, 1080x1920) ============================== */
+const Card = (() => {
+  const THEMES = [
+    { name: 'paper', bg: PAPER, fg: INK }, { name: 'abyss', bg: INK, fg: PAPER },
+    { name: 'ocean', bg: '#09496D', fg: PAPER }, { name: 'aqua', bg: '#85CED0', fg: INK },
+  ];
+  let theme = 0, blob = null;
+  async function draw() {
+    const th = THEMES[theme], c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d');
+    try { await document.fonts.load('800 100px "Bricolage Grotesque"'); await document.fonts.load('600 40px "Bricolage Grotesque"'); } catch {}
+    const F = (w, s) => `${w} ${s}px "Bricolage Grotesque", Arial, sans-serif`;
+    const text = (t, X0, Y, w, s, col = th.fg, al = 'left') => { x.fillStyle = col; x.textAlign = al; x.font = F(w, s); x.fillText(t, X0, Y); };
+    const shrink = (t, X0, Y, size, w, col) => { x.font = F(800, size); while (size > 24 && x.measureText(t).width > w) x.font = F(800, --size); text(t, X0, Y, 800, size, col); };
+    const rr = (X0, Y, w, h, r, col) => { x.fillStyle = col; x.beginPath(); x.roundRect(X0, Y, w, h, r); x.fill(); };
+    x.fillStyle = th.bg; x.fillRect(0, 0, 1080, 1920);
+    x.fillStyle = CC; x.beginPath(); for (let i = 0; i < 16; i++) { const r = i % 2 ? 66 : 150, a = i * Math.PI / 8; x.lineTo(900 + r * Math.cos(a), 200 + r * Math.sin(a)); } x.fill();
+    shrink(`${D.name}'s ${YEAR}`, 72, 170, 104, 650); text('Claude + Codex', 72, 278, 800, 88);
+    shrink(fmt(SUM.prompts), 64, 560, 250, 930); text(`prompts across ${fmt(SUM.sessions)} chats`, 72, 632, 600, 48);
+    const cols = [['Claude', CC, 72, C], ['Codex', XC, 552, X]];
+    cols.forEach(([n, col, X0, a]) => { rr(X0, 700, 456, 770, 44, col); const L = X0 + 40;
+      text(n, L, 778, 800, 56, INK);
+      [[a.prompts, 'prompts'], [a.workHours, 'chat hours'], [a.activeDays, 'days active']].forEach(([v, l], i) => { text(fmt(v), L, 906 + i * 158, 800, 92, INK); text(l, L, 952 + i * 158, 600, 36, INK); });
+      text('Top model', L, 1352, 600, 36, INK); shrink(a.models[0]?.name || 'Not recorded', L, 1418, 58, 376, INK); });
+    text(D.title.name, 72, 1610, 800, 104); text(D.title.line, 72, 1672, 600, 44);
+    text(`Peak hour ${D.peak}:00`, 72, 1760, 600, 44);
+    text(`${decWord(D.firstDay)} to ${decWord(D.lastDay)} ${YEAR}, from saved history`, 72, 1846, 500, 34);
+    return c;
+  }
+  async function render(el) { const c = await draw(); blob = await new Promise(r => c.toBlob(r, 'image/png')); const img = el.querySelector('#cardImg'); if (img.src) URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(blob); }
+  return { mount(el) {
+    const sw = el.querySelector('#swatches');
+    sw.innerHTML = THEMES.map((t, i) => `<button style="background:${t.bg}" class="${i === theme ? 'on' : ''}" data-i="${i}" aria-label="${t.name} theme"></button>`).join('');
+    sw.querySelectorAll('button').forEach(b => b.onclick = e => { e.stopPropagation(); theme = +b.dataset.i; sw.querySelectorAll('button').forEach(z => z.classList.toggle('on', z === b)); render(el); Music.tap(); });
+    const name = `claude-codex-wrapped-${YEAR}.png`;
+    el.querySelector('#saveBtn').onclick = e => { e.stopPropagation(); if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); };
+    el.querySelector('#shareBtn').onclick = async e => { e.stopPropagation(); if (!blob) return; const file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: `My ${YEAR} Claude + Codex Wrapped` }); } catch {} } else el.querySelector('#saveBtn').click(); };
+    el.querySelector('#replayBtn').onclick = e => { e.stopPropagation(); Player.go(1); };
+    render(el);
+  } };
+})();
+
+/* ============================== player ============================== */
+const Player = (() => {
+  const stage = $('#stage'), host = $('#slides'), barsEl = $('#bars');
+  let idx = 0, t0 = 0, elapsed = 0, paused = false, raf = 0, holdTimer = 0, held = false, started = false, waitUntil = 0;
+  host.innerHTML = S.map((s, i) => `<section class="slide" data-i="${i}" style="background:${P[s.theme].bg};color:${P[s.theme].fg}">${s.html()}</section>`).join('');
+  barsEl.innerHTML = S.map(() => '<div class="bar"><i></i></div>').join('');
+  const slides = [...host.children], fills = [...barsEl.querySelectorAll('i')];
+
+  function countUp(el) {
+    el.querySelectorAll('[data-count]').forEach(n => { const to = +n.dataset.count || 0; const delay = parseFloat(getComputedStyle(n).animationDelay) || parseFloat(getComputedStyle(n.closest('.a,.pop') || n).animationDelay) || 0;
+      const dur = 1400, st = performance.now() + delay * 1000; n.textContent = '0';
+      const step = now => { const k = Math.min(1, Math.max(0, (now - st) / dur)); const e = 1 - Math.pow(1 - k, 4); n.textContent = fmt(to * e); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step); });
+  }
+  function fillBars(el) { el.querySelectorAll('[data-w]').forEach(f => { f.style.width = '0'; setTimeout(() => f.style.width = f.dataset.w + '%', 700); }); }
+
+  function show(i) {
+    idx = Math.max(0, Math.min(S.length - 1, i));
+    const s = S[idx], el = slides[idx];
+    slides.forEach((x, j) => { if (j !== idx) x.classList.remove('active'); });
+    el.classList.remove('active'); void el.offsetWidth; el.classList.add('active');
+    const pal = P[s.theme];
+    stage.style.color = pal.fg; $('#chrome').style.color = pal.fg; barsEl.style.color = pal.fg;
+    $('#backdrop').style.background = `radial-gradient(circle at 30% 30%, ${s.bg || pal.bg}, transparent 60%), radial-gradient(circle at 70% 70%, ${pal.ac}, transparent 55%)`;
+    fills.forEach((f, j) => f.style.width = j < idx ? '100%' : '0');
+    elapsed = 0; t0 = performance.now(); waitUntil = 0;
+    if (s.enter) s.enter(el);
+    countUp(el); fillBars(el);
+    if (started) { Music.cue(s); }
+    $('#chrome').style.visibility = barsEl.style.visibility = idx === 0 ? 'hidden' : 'visible';
+  }
+  function loop(now) {
+    raf = requestAnimationFrame(loop);
+    const s = S[idx];
+    if (paused || held || !started) { t0 = now - elapsed; return; }
+    if (s.quiz) { if (waitUntil && now >= waitUntil) next(); return; }
+    if (!s.dur) return;
+    elapsed = now - t0;
+    fills[idx].style.width = Math.min(100, elapsed / s.dur * 100) + '%';
+    if (elapsed >= s.dur) next();
+  }
+  function next() { if (idx < S.length - 1) { show(idx + 1); } }
+  function prev() { show(idx - 1 < 1 && started ? 1 : idx - 1); }
+  function setPaused(p) { paused = p; stage.classList.toggle('paused', p); $('#icoPause').innerHTML = p ? '<path d="M7 4v16l13-8z"/>' : '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>'; p ? Music.suspend() : Music.resume(); }
+  function begin() { if (started) return; started = true; if (!MUTED_START) Music.start(); updateSound(); show(1); }
+  function updateSound() { $('#icoSound').style.opacity = Music.on ? 1 : .4; }
+
+  // input: tap left third = back, rest = next, press and hold = pause. Buttons keep their own clicks.
+  let downAt = null;
+  const release = () => { if (held) { held = false; stage.classList.toggle('paused', paused); if (!paused) Music.resume(); return true; } return false; };
+  stage.addEventListener('pointerdown', e => {
+    if (e.target.closest('button') || !started) { downAt = null; return; }
+    downAt = { x: e.clientX }; held = false; clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => { held = true; stage.classList.add('paused'); Music.suspend(); }, 260);
+  });
+  stage.addEventListener('pointerup', e => {
+    clearTimeout(holdTimer);
+    if (!downAt) return; const d = downAt; downAt = null;
+    if (release()) return;
+    const r = stage.getBoundingClientRect(); const back = d.x - r.left < r.width * .3;
+    Music.tap(); back ? prev() : next();
+  });
+  stage.addEventListener('pointerleave', () => { clearTimeout(holdTimer); downAt = null; release(); });
+  $('#navPrev').onclick = () => started && prev(); $('#navNext').onclick = () => started ? next() : begin();
+  $('#btnPause').onclick = e => { e.stopPropagation(); setPaused(!paused); };
+  $('#btnSound').onclick = e => { e.stopPropagation(); Music.toggle(); updateSound(); };
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); started ? next() : begin(); }
+    if (e.key === 'ArrowLeft') started && prev();
+    if (e.key === 'p') setPaused(!paused);
+    if (e.key === 'm') { Music.toggle(); updateSound(); }
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) Music.suspend(); else if (!paused) Music.resume(); });
+
+  show(0);
+  document.getElementById('startBtn').onclick = e => { e.stopPropagation(); begin(); };
+  raf = requestAnimationFrame(loop);
+  return { go: i => { if (!started) begin(); show(i); }, resumeAfter: ms => { waitUntil = performance.now() + ms; }, get idx() { return idx; }, count: S.length };
+})();
+</script>
+</body>
+</html>
